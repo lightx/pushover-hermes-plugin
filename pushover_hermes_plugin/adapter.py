@@ -775,7 +775,7 @@ _load_settings()
 
 # Log initialization state to dedicated file (will appear once module is loaded)
 def _log_notify_init():
-    _plugin_logger.info(
+    _plugin_logger.debug(
         "[INIT] _NOTIFY_ENABLED=%s, _NOTIFY_NATIVE=%s, _notify_question=%s, _notify_device=%s, _notify_states=%s, _notify_state_set=%s",
         _pushover_notify_enabled, _notify_native_enabled, _notify_question, _notify_device, _notify_states, _notify_state_set
     )
@@ -1374,13 +1374,13 @@ def register(ctx) -> None:
     ctx.register_hook("post_tool_call", _on_post_tool_call)
 
     # Log registration confirmation
-    _plugin_logger.info("=== Plugin hooks registered successfully ===")
-    _plugin_logger.info("  post_llm_call: %s", _on_post_llm_call.__name__)
-    _plugin_logger.info("  pre_approval_request: %s", _on_pre_approval_request.__name__)
-    _plugin_logger.info("  post_approval_response: %s", _on_post_approval_response.__name__)
-    _plugin_logger.info("  on_human_input_request: %s", _on_human_input_request.__name__)
-    _plugin_logger.info("  pre_tool_call: %s", _on_pre_tool_call.__name__)
-    _plugin_logger.info("  post_tool_call: %s", _on_post_tool_call.__name__)
+    _plugin_logger.debug("=== Plugin hooks registered successfully ===")
+    _plugin_logger.debug("  post_llm_call: %s", _on_post_llm_call.__name__)
+    _plugin_logger.debug("  pre_approval_request: %s", _on_pre_approval_request.__name__)
+    _plugin_logger.debug("  post_approval_response: %s", _on_post_approval_response.__name__)
+    _plugin_logger.debug("  on_human_input_request: %s", _on_human_input_request.__name__)
+    _plugin_logger.debug("  pre_tool_call: %s", _on_pre_tool_call.__name__)
+    _plugin_logger.debug("  post_tool_call: %s", _on_post_tool_call.__name__)
 
 async def _handle_notifications_slash(raw_args: str) -> Optional[str]:
     """Unified notification management command.
