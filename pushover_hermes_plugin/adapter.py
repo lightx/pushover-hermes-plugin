@@ -35,6 +35,7 @@ Lifecycle notification env vars:
 import atexit
 import json
 import logging
+import logging.handlers
 import os
 import re
 import subprocess
@@ -75,14 +76,17 @@ if not _plugin_log_level:
 if not _plugin_log_level:
     _plugin_log_level = "INFO"
 _plugin_logger.setLevel(getattr(logging, _plugin_log_level, logging.INFO))
-_plugin_handler = logging.FileHandler(_PLUGIN_LOG_DIR / "pushover_hermes_plugin.log", mode='a')
+# Rotating: every cron worker process re-imports this module, so an unrotated file grows unbounded.
+_plugin_handler = logging.handlers.RotatingFileHandler(
+    _PLUGIN_LOG_DIR / "pushover_hermes_plugin.log", mode='a', maxBytes=5 * 1024 * 1024, backupCount=3
+)
 _plugin_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
 _plugin_logger.addHandler(_plugin_handler)
 
 # Log module load — to stderr for visibility and to file
 sys.stderr.write(f"[PUSHOVER_PLUGIN] Module loaded, home={_hermes_home()}, log_dir={_PLUGIN_LOG_DIR}\n")
 sys.stderr.flush()
-_plugin_logger.info("=== MODULE LOADED — home=%s, log_level=%s ===", _hermes_home(), _plugin_log_level)
+_plugin_logger.debug("=== MODULE LOADED — home=%s, log_level=%s ===", _hermes_home(), _plugin_log_level)
 
 # Track tool call start times for timing analysis
 _TOOL_CALL_TIMES: Dict[str, float] = {}
