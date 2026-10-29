@@ -796,7 +796,7 @@ def _send_pushover_notification(title: str, message: str) -> bool:
     _plugin_logger.info("[PUSHOVER_SEND] ENTRY: title=%s, msg_len=%d", title, len(message))
 
     if not _pushover_notify_enabled:
-        _plugin_logger.warning("[PUSHOVER_SEND] ABORT: _pushover_notify_enabled is False")
+        _plugin_logger.debug("[PUSHOVER_SEND] ABORT: _pushover_notify_enabled is False")
         return False
 
     app_token = os.getenv("PUSHOVER_APP_TOKEN", "").strip()
@@ -993,7 +993,7 @@ def _on_post_llm_call(**kwargs: Any) -> None:
     if _is_question(response):
         _plugin_logger.debug("  -> detected: question")
         if "questions" not in _notify_state_set:
-            _plugin_logger.warning("  -> skipped: questions not in state set")
+            _plugin_logger.debug("  -> skipped: questions not in state set")
             return
         question = _extract_question(response)
         title = "Hermes — Question"
@@ -1004,7 +1004,7 @@ def _on_post_llm_call(**kwargs: Any) -> None:
         )
     elif _has_error(response):
         if "errors" not in _notify_state_set:
-            _plugin_logger.warning("  -> skipped: errors not in state set")
+            _plugin_logger.debug("  -> skipped: errors not in state set")
             return
         error = _extract_error(response)
         title = "Hermes — Error"
@@ -1015,7 +1015,7 @@ def _on_post_llm_call(**kwargs: Any) -> None:
         )
     else:
         if "finished" not in _notify_state_set:
-            _plugin_logger.warning("  -> skipped: finished not in state set")
+            _plugin_logger.debug("  -> skipped: finished not in state set")
             return
         title = "Hermes"
         message = _notify_message(
@@ -1199,7 +1199,7 @@ def _on_pre_tool_call(**kwargs: Any) -> None:
 
     # --- Early return: notifications disabled ---
     if not _pushover_notify_enabled:
-        _plugin_logger.warning("[PRE_TOOL] ABORT: _NOTIFY_ENABLED is False")
+        _plugin_logger.debug("[PRE_TOOL] ABORT: _NOTIFY_ENABLED is False")
         return
 
     _plugin_logger.info("[PRE_TOOL] Notifications ENABLED - continuing")
@@ -1254,7 +1254,7 @@ def _on_post_tool_call(**kwargs: Any) -> None:
                 session_id, tool_name, tool_call_id, duration_ms
             )
     else:
-        _plugin_logger.warning("POST_TOOL tool=%s (no session_id)", tool_name)
+        _plugin_logger.debug("POST_TOOL tool=%s (no session_id)", tool_name)
 
     if not _pushover_notify_enabled:
         return
