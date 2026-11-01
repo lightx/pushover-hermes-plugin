@@ -1,6 +1,6 @@
 name: pushover-hermes-plugin
 kind: platform
-version: 1.2.0
+version: 1.2.1
 requires_hermes: ">=0.21"
 description: >
   Pushover gateway adapter for Hermes Agent.

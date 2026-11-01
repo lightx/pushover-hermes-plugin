@@ -1035,9 +1035,16 @@ def _on_pre_approval_request(**kwargs: Any) -> None:
     """Hook handler: fires when a dangerous command needs user approval.
 
     Respects PUSHOVER_NOTIFY_STATES for per-state filtering.
+
+    Skips firings where nobody is being prompted: ``surface="smart"`` means the
+    guardian LLM is reviewing the command (an escalation fires this hook again
+    with the real surface), and ``coalesced`` means the command is waiting on an
+    identical prompt that already notified.
     """
     _plugin_logger.debug(
-        "PRE_APPROVAL pattern=%s command=%s notify=%s pre_approval_in_set=%s",
+        "PRE_APPROVAL surface=%s coalesced=%s pattern=%s command=%s notify=%s pre_approval_in_set=%s",
+        kwargs.get("surface"),
+        kwargs.get("coalesced", False),
         kwargs.get("pattern_key"),
         (kwargs.get("command") or "")[:80],
         _pushover_notify_enabled,
@@ -1046,6 +1053,8 @@ def _on_pre_approval_request(**kwargs: Any) -> None:
     if not _pushover_notify_enabled:
         return
     if "pre-approval" not in _notify_state_set:
+        return
+    if kwargs.get("surface") == "smart" or kwargs.get("coalesced"):
         return
 
     pattern_key = str(kwargs.get("pattern_key") or "")

@@ -567,6 +567,37 @@ class TestHumanInputHook:
         thread_cls.return_value.start.assert_called_once()
 
 
+class TestPreApprovalHook:
+    """pre_approval_request only notifies when a human is actually being prompted."""
+
+    def _fire(self, states: set = frozenset({"pre-approval"}), **kwargs) -> list:
+        import pushover_hermes_plugin.adapter as mod
+        sent = []
+        with patch.object(mod, "_pushover_notify_enabled", True), \
+             patch.object(mod, "_notify_state_set", states), \
+             patch.object(mod, "_notify_question", "full"), \
+             patch.object(mod, "_dispatch_notification", lambda t, m: sent.append((t, m))):
+            mod._on_pre_approval_request(command="rm -rf /tmp/x", pattern_key="rm", **kwargs)
+        return sent
+
+    def test_prompting_surfaces_notify(self):
+        for surface in ("gateway", "cli", "transport:foo", "mcp-trust/srv", "vault-payment"):
+            sent = self._fire(surface=surface)
+            assert [title for title, _ in sent] == ["Hermes — Approval Needed"], surface
+
+    def test_missing_surface_notifies(self):
+        assert len(self._fire()) == 1
+
+    def test_smart_review_does_not_notify(self):
+        assert self._fire(surface="smart") == []
+
+    def test_coalesced_follower_does_not_notify(self):
+        assert self._fire(surface="gateway", coalesced=True) == []
+
+    def test_blocked_without_pre_approval_state(self):
+        assert self._fire(states={"finished"}, surface="gateway") == []
+
+
 class TestRegistryHooks:
     """env_enablement_fn / parse_target_ref_fn / standalone_sender_fn."""
 
