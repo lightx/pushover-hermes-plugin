@@ -23,6 +23,9 @@ requires_env:
     description: "Your Pushover User Key (shown on pushover.net front page)"
     secret: true
 optional_env:
+  - name: PUSHOVER_PRIORITY
+    description: "Default message priority: lowest, low, normal, or high"
+    default: ""
   - name: PUSHOVER_NOTIFY_ENABLED
     description: "Enable agent lifecycle notifications (true/false)"
     default: "false"

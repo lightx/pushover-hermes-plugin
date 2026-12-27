@@ -79,6 +79,7 @@ gateway:
       token: <PUSHOVER_USER_KEY>
       extra:
         device: ""   # optional: restrict to a specific device name
+        priority: "" # optional: default message priority (see below)
 ```
 
 > **Note:** environment variables always take precedence over config.yaml values.
@@ -90,6 +91,24 @@ hermes gateway setup
 ```
 
 Select Pushover from the platform list. The wizard prompts for your credentials and writes them to `~/.hermes/.env`.
+
+## Message priority
+
+Messages are sent at Pushover's normal priority unless you choose `lowest`, `low`, `normal` or `high` ([what each does](https://pushover.net/api#priority)).
+
+Set a default for all messages with `extra.priority` in config.yaml, or:
+
+```bash
+export PUSHOVER_PRIORITY=low
+```
+
+Set it for one message by starting a line with a tag. The first tag overrides the default and is removed before sending:
+
+```bash
+hermes send -t pushover "[priority:high] Backup failed"
+```
+
+The tag also works in cron job output. If Hermes splits a long message into several notifications, the tag applies only to the part that contains it. Emergency priority is not supported. Agent lifecycle notifications are not affected by either setting.
 
 ## Access control
 

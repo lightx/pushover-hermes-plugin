@@ -240,6 +240,87 @@ class TestPushoverAdapterSend:
 
 
 # ---------------------------------------------------------------------------
+# Message priority
+# ---------------------------------------------------------------------------
+
+class TestPushoverPriority:
+    """Default priority setting and the per-message [priority:NAME] tag."""
+
+    async def _send(self, content, env=None, extra=None):
+        """Send through a mocked session and return the posted payload."""
+        environ = {"PUSHOVER_APP_TOKEN": "tok", "PUSHOVER_USER_KEY": "user", **(env or {})}
+        response = MagicMock(status=200)
+        response.json = AsyncMock(return_value={"status": 1, "request": "req-1"})
+        response.__aenter__ = AsyncMock(return_value=response)
+        response.__aexit__ = AsyncMock(return_value=None)
+        session = MagicMock()
+        session.post = MagicMock(return_value=response)
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=None)
+        with patch.dict("os.environ", environ, clear=True):
+            adapter = PushoverAdapter(PlatformConfig(enabled=True, extra=extra or {}))
+        with patch("aiohttp.ClientSession", return_value=session):
+            result = await adapter.send("user", content)
+        assert result.success is True
+        return session.post.call_args[1]["data"]
+
+    async def test_no_priority_sent_by_default(self):
+        data = await self._send("hello")
+        assert "priority" not in data
+        assert data["message"] == "hello"
+
+    @pytest.mark.parametrize("name,value", [
+        ("lowest", "-2"), ("low", "-1"), ("normal", "0"), ("high", "1"), ("HIGH", "1"),
+    ])
+    async def test_tag_sets_priority_and_is_removed(self, name, value):
+        data = await self._send(f"[priority:{name}] Disk full")
+        assert data["priority"] == value
+        assert data["message"] == "Disk full"
+
+    async def test_tag_below_a_header(self):
+        """Cron delivery and ``hermes send --subject`` put lines above the message."""
+        data = await self._send("Cronjob Response: backup\n-------------\n\n[priority:low]\nAll good")
+        assert data["priority"] == "-1"
+        assert data["message"] == "Cronjob Response: backup\n-------------\n\nAll good"
+
+    async def test_first_tag_wins(self):
+        data = await self._send("[priority:low] one\n[priority:high] two")
+        assert data["priority"] == "-1"
+        assert data["message"] == "one\n[priority:high] two"
+
+    @pytest.mark.parametrize("content", [
+        "Use [priority:high] for alerts", "[priority:emergency] x", "[priority:2] x", "[priority:high]",
+    ])
+    async def test_other_text_is_unchanged(self, content):
+        data = await self._send(content)
+        assert "priority" not in data
+        assert data["message"] == content
+
+    async def test_default_from_env(self):
+        assert (await self._send("x", env={"PUSHOVER_PRIORITY": "low"}))["priority"] == "-1"
+
+    async def test_default_from_config(self):
+        assert (await self._send("x", extra={"priority": "high"}))["priority"] == "1"
+
+    async def test_env_default_beats_config(self):
+        data = await self._send("x", env={"PUSHOVER_PRIORITY": "low"}, extra={"priority": "high"})
+        assert data["priority"] == "-1"
+
+    async def test_tag_beats_default(self):
+        data = await self._send("[priority:normal] x", env={"PUSHOVER_PRIORITY": "low"})
+        assert data["priority"] == "0"
+
+    async def test_unknown_default_is_ignored(self):
+        assert "priority" not in await self._send("x", env={"PUSHOVER_PRIORITY": "urgent"})
+
+    async def test_tag_is_removed_before_truncation(self):
+        body = "A" * MAX_MESSAGE_LENGTH
+        data = await self._send(f"[priority:high] {body}")
+        assert data["priority"] == "1"
+        assert data["message"] == body
+
+
+# ---------------------------------------------------------------------------
 # Message truncation
 # ---------------------------------------------------------------------------
 
