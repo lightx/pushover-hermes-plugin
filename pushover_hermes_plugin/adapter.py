@@ -18,6 +18,12 @@ Configuration in config.yaml::
           token: <PUSHOVER_USER_KEY>      # user key  — PlatformConfig.token
           extra:
             device: ""   # optional device filter
+            priority: "" # optional default: lowest, low, normal, or high
+
+Message env vars:
+    PUSHOVER_PRIORITY          — default priority for messages; overrides
+                                extra.priority. A [priority:NAME] tag at the
+                                start of a line overrides it for one message.
 
 Lifecycle notification env vars:
     PUSHOVER_NOTIFY_ENABLED    — "true" to enable agent lifecycle notifications
@@ -93,6 +99,30 @@ _TOOL_CALL_TIMES: Dict[str, float] = {}
 
 PUSHOVER_API_URL = "https://api.pushover.net/1/messages.json"
 MAX_MESSAGE_LENGTH = 1024
+
+# Emergency (2) is left out: Pushover also requires retry/expire values for it.
+_PRIORITIES = {"lowest": "-2", "low": "-1", "normal": "0", "high": "1"}
+_PRIORITY_TAG_RE = re.compile(r"^\[priority:(lowest|low|normal|high)\]\s*", re.IGNORECASE | re.MULTILINE)
+
+
+def _default_priority(extra: Any) -> str:
+    """Return the configured default as a Pushover API value, or "" when unset or unknown."""
+    configured = extra.get("priority") if isinstance(extra, dict) else None
+    name = str(os.getenv("PUSHOVER_PRIORITY", "") or configured or "").strip().lower()
+    if name and name not in _PRIORITIES:
+        _plugin_logger.warning("Ignoring unknown priority %r; use one of: %s", name, ", ".join(_PRIORITIES))
+    return _PRIORITIES.get(name, "")
+
+
+def _split_priority(content: str) -> tuple[str, str]:
+    """Return (priority, content without its first [priority:NAME] tag); priority is "" without one."""
+    match = _PRIORITY_TAG_RE.search(content)
+    if not match:
+        return "", content
+    remaining = content[:match.start()] + content[match.end():]
+    if not remaining.strip():  # Pushover rejects empty messages
+        return "", content
+    return _PRIORITIES[match.group(1).lower()], remaining
 
 
 def check_requirements() -> bool:
@@ -577,6 +607,7 @@ class PushoverAdapter(BasePlatformAdapter):
         self._user_key: str = os.getenv("PUSHOVER_USER_KEY", "") or getattr(config, "token", "") or ""
         extra = getattr(config, "extra", {}) or {}
         self._device: str = extra.get("device", "") if isinstance(extra, dict) else ""
+        self._priority: str = _default_priority(extra)
 
     async def connect(self, *, is_reconnect: bool = False) -> bool:
         """Accept the ``is_reconnect`` kwarg required by the gateway's
@@ -606,6 +637,9 @@ class PushoverAdapter(BasePlatformAdapter):
                 error="Pushover credentials not configured (PUSHOVER_APP_TOKEN / PUSHOVER_USER_KEY)",
             )
 
+        tag_priority, content = _split_priority(content)
+        priority = tag_priority or self._priority
+
         # Truncation is handled by send_message_tool before this is called,
         # but apply a hard cap as a safety net.
         if len(content) > MAX_MESSAGE_LENGTH:
@@ -618,6 +652,8 @@ class PushoverAdapter(BasePlatformAdapter):
         }
         if self._device:
             payload["device"] = self._device
+        if priority:
+            payload["priority"] = priority
         if metadata and "title" in metadata:
             payload["title"] = metadata["title"]
 
